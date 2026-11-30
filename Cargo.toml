@@ -1,0 +1,12 @@
+[package]
+name = "speedtest"
+version = "0.1.0"
+edition = "2024"
+description = "macOS menubar internet speed test using Cloudflare's speed endpoints"
+license = "MIT"
+repository = "https://github.com/alex-stepa/speedtest"
+
+[dependencies]
+tao = "0.38.0"
+tray-icon = "0.27.0"
+ureq = "3.5.2"
