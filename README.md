@@ -1,8 +1,16 @@
 # speedtest
 
-Internet speed test in the macOS menubar.
+Internet speed test for the terminal and the macOS menubar.
 
-Click `⇅`, then **Run test**. The title shows `…` while it runs, then `↓<down> ↑<up>` in Mbps. The menu also shows ping.
+```console
+$ speedtest
+Testing against speed.cloudflare.com (~20 s)…
+Ping:     112 ms
+Download: 4.0 Mbps
+Upload:   1.7 Mbps
+```
+
+Run `speedtest menubar` to get the menubar app instead. Click `⇅`, then **Run test**. The title shows `…` while it runs, then `↓<down> ↑<up>` in Mbps. The menu also shows ping.
 
 It measures against [Cloudflare's speed test](https://speed.cloudflare.com) endpoints. You don't need an account or API key. Each direction runs for at most 10 seconds.
 
@@ -12,10 +20,9 @@ Requires macOS and [Rust](https://rustup.rs).
 
 ```sh
 cargo install --git https://github.com/alex-stepa/speedtest
-speedtest &
+speedtest              # one test in the terminal
+speedtest menubar &    # menubar app
 ```
-
-To start it at login, open **System Settings → General → Login Items**, click **+**, and add `~/.cargo/bin/speedtest`.
 
 ## Limits
 

@@ -53,13 +53,16 @@ fn median(mut v: Vec<Duration>) -> Duration {
 }
 
 // ponytail: one stream per direction, no warm-up; under-reports on >1 Gbps links, add parallel connections if that matters
-fn run_test() -> Result<Stats, ureq::Error> {
+/// `report` gets one finished result line per phase, as soon as it's measured.
+fn run_test(report: impl Fn(String)) -> Result<Stats, ureq::Error> {
     let mut pings = Vec::new();
     for _ in 0..5 {
         let t = Instant::now();
         ureq::get(format!("{BASE}/__down?bytes=0")).call()?;
         pings.push(t.elapsed());
     }
+    let ping = median(pings);
+    report(format!("Ping:     {} ms", ping.as_millis()));
 
     let t = Instant::now();
     let mut body = ureq::get(format!("{BASE}/__down?bytes={DOWN_BYTES}"))
@@ -75,6 +78,7 @@ fn run_test() -> Result<Stats, ureq::Error> {
         }
     }
     let down = mbps(n, t.elapsed());
+    report(format!("Download: {down:.1} Mbps"));
 
     let mut zeros = Zeros {
         start: Instant::now(),
@@ -86,15 +90,33 @@ fn run_test() -> Result<Stats, ureq::Error> {
         .as_reader()
         .read_to_end(&mut Vec::new())?;
     let up = mbps(zeros.sent, zeros.start.elapsed());
+    report(format!("Upload:   {up:.1} Mbps"));
 
-    Ok(Stats {
-        down,
-        up,
-        ping: median(pings),
-    })
+    Ok(Stats { down, up, ping })
 }
 
 fn main() {
+    match std::env::args().nth(1).as_deref() {
+        None => cli(),
+        Some("menubar") => menubar(),
+        Some(_) => {
+            eprintln!(
+                "usage: speedtest            run test in terminal\n       speedtest menubar    run as menubar app"
+            );
+            std::process::exit(2);
+        }
+    }
+}
+
+fn cli() {
+    eprintln!("Testing against speed.cloudflare.com (~20 s)…");
+    if let Err(e) = run_test(|line| println!("{line}")) {
+        eprintln!("error: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn menubar() {
     let mut event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     event_loop.set_activation_policy(ActivationPolicy::Accessory);
 
@@ -140,8 +162,8 @@ fn main() {
                 tray.as_ref().unwrap().set_title(Some("…"));
                 let proxy = proxy.clone();
                 std::thread::spawn(move || {
-                    let _ =
-                        proxy.send_event(UserEvent::Done(run_test().map_err(|e| e.to_string())));
+                    let _ = proxy
+                        .send_event(UserEvent::Done(run_test(|_| {}).map_err(|e| e.to_string())));
                 });
             }
             Event::UserEvent(UserEvent::Done(res)) => {
@@ -181,7 +203,7 @@ mod tests {
     #[test]
     #[ignore = "hits the network; run with --ignored"]
     fn live() {
-        let s = run_test().unwrap();
+        let s = run_test(|_| {}).unwrap();
         println!("down {:.0} up {:.0} ping {:?}", s.down, s.up, s.ping);
         assert!(s.down > 0.0 && s.up > 0.0);
     }
